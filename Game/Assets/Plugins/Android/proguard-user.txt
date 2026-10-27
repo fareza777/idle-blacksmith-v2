@@ -4,3 +4,12 @@
 # Unity calls these through AndroidJavaObject, so their names must survive minification.
 -keep class com.google.unity.** { *; }
 -keep class com.unity.purchasing.** { *; }
+# Room (used by WorkManager, pulled in by the Ads SDK) instantiates generated *_Impl classes by name; a release build crashed at startup without these.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class androidx.work.impl.** extends androidx.room.RoomDatabase { *; }
+-keep class * extends androidx.work.Worker { <init>(...); }
+-keep class * extends androidx.work.ListenableWorker { <init>(...); }
+-keep class * implements androidx.startup.Initializer { <init>(); }
+-keep class androidx.work.** { *; }
+-keep class androidx.room.** { *; }
