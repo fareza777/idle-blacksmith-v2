@@ -66,5 +66,12 @@ namespace ForgeEmpire
         public ArtisanState Artisan = new ArtisanState();
         public SagaState Saga = new SagaState();
         public WorldState World = new WorldState();
+        // Monetization. Every field defaults to "no purchase, nothing shown yet", so older saves load unchanged.
+        public bool RemoveAdsOwned;
+        public double AdPlaySeconds;
+        public long LastInterstitialUtc;
+        public int InterstitialDay;
+        public int InterstitialsToday;
+        public long LastRewardedUtc;
     }
 }

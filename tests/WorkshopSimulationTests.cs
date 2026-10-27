@@ -873,6 +873,7 @@ internal static class WorkshopSimulationTests
             Check(campaign != null, "missing campaign state field");
             Check(campaign.GetValue(New().State) != null, "legacy campaign initialized");
         });
+        AdPolicyTests.Run(Test);
         CampaignTests.Run(Test);
         PresentationTests.Run(Test);
         ProgressionTests.Run(Test);

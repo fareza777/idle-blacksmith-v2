@@ -159,6 +159,15 @@ namespace ForgeEmpire
             if (!Finite(seconds) || seconds <= 0) return;
             seconds = Math.Min(seconds, OfflineLimit);
 
+            AdvanceProduction(seconds);
+            // Battle stats are snapshotted, so production ordering cannot alter combat.
+            if(SagaInProgress)AdvanceSaga(seconds);else AdvanceCampaign(seconds);
+            // No wall clock access: the caller owns LastSavedUtc and supplies deltas.
+            AdvanceClock(seconds);
+        }
+
+        private void AdvanceProduction(double seconds)
+        {
             StartWorkers();
             double remaining = seconds;
             while (true)
@@ -185,10 +194,6 @@ namespace ForgeEmpire
                 }
                 remaining -= step;
             }
-            // Battle stats are snapshotted, so production ordering cannot alter combat.
-            if(SagaInProgress)AdvanceSaga(seconds);else AdvanceCampaign(seconds);
-            // No wall clock access: the caller owns LastSavedUtc and supplies deltas.
-            AdvanceClock(seconds);
         }
 
         public double ApplyOffline(double seconds)
