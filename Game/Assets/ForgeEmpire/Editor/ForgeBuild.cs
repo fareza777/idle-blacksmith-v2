@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using ForgeEmpire.Tests;
 using UnityEditor;
 using UnityEditor.Build;
@@ -13,7 +14,30 @@ namespace ForgeEmpire.Editor
     public static class ForgeBuild
     {
         const string ScenePath="Assets/ForgeEmpire/Workshop.unity";
+        const string AdMobAndroidAppId="ca-app-pub-6279186647593327~2838997814";
+        const string AdsSettingsPath="Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset";
         static string Root { get { return Path.GetFullPath(Path.Combine(Application.dataPath,"../..")); } }
+
+        // Writes the real AdMob app ID into the plugin settings that feed the generated Android manifest.
+        public static void ConfigureAds()
+        {
+            var settings=AssetDatabase.LoadAssetAtPath<ScriptableObject>(AdsSettingsPath);
+            if(settings==null)
+            {
+                var type=Type.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings, GoogleMobileAds.Editor");
+                if(type==null)throw new Exception("Google Mobile Ads plugin is not imported");
+                type.GetMethod("LoadInstance",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,null);
+                settings=AssetDatabase.LoadAssetAtPath<ScriptableObject>(AdsSettingsPath);
+            }
+            var serialized=new SerializedObject(settings);
+            serialized.FindProperty("adMobAndroidAppId").stringValue=AdMobAndroidAppId;
+            serialized.FindProperty("enableExternalDependencyManager").boolValue=true;
+            serialized.FindProperty("edmPackageDetected").boolValue=true;
+            serialized.FindProperty("addedEdmVersion").stringValue="2.1.0";
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(settings);AssetDatabase.SaveAssets();
+            Debug.Log("FORGE_ADS_CONFIGURED "+AdMobAndroidAppId);
+        }
 
         static void Setup()
         {
