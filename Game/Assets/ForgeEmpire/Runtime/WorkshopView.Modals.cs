@@ -175,7 +175,8 @@ namespace ForgeEmpire
             y=SettingsToggle(p,"SoundToggle","Sound effects",y,()=>app.Sim.State.SoundEnabled,()=>app.Sim.State.SoundEnabled=!app.Sim.State.SoundEnabled);
             y=SettingsToggle(p,"MusicToggle","Ambient music",y,()=>app.Sim.State.MusicEnabled,()=>app.Sim.State.MusicEnabled=!app.Sim.State.MusicEnabled);
             y=SettingsToggle(p,"HapticsToggle","Touch vibration",y,()=>app.Sim.State.HapticsEnabled,()=>app.Sim.State.HapticsEnabled=!app.Sim.State.HapticsEnabled);
-            y=Paragraph(p,"SaveHint","Progress is saved automatically. Running jobs and hired workers can progress for up to 8 hours while you are away.",y,ForgeUI.Small,ForgeUI.Muted);
+            y=Paragraph(p,"SaveHint","Progress is saved automatically. Running jobs and hired workers can progress for up to 8 hours while you are away.",y,ForgeUI.Small,ForgeUI.Muted)+Gap;
+            y=StoreSection(p,y);
             EndPage(y);
         }
         float SettingsToggle(Transform parent,string name,string label,float y,Func<bool> read,Action toggle)
@@ -196,6 +197,7 @@ namespace ForgeEmpire
             float y=Paragraph(p,"AwayTime","You were away for "+Math.Floor(away/60)+" minutes.",0)+Gap;
             y=Paragraph(p,"OfflineGold","+ "+Compact(earned)+" gold",y,ForgeUI.Heading,ForgeUI.Gold,true)+Gap;
             y=Paragraph(p,"OfflineDescription","Running jobs and hired workers continued for up to 8 hours. Your expedition also progressed. These rewards are already saved.",y)+Gap;
+            y=BoostButton(p,y,false);
             y=AddAction(p,"CollectOffline","Return to the workshop",y,CloseModal);
             EndPage(y);
         }

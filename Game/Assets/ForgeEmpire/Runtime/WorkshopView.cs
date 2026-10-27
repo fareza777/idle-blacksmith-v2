@@ -135,6 +135,7 @@ namespace ForgeEmpire
             questDetail=ForgeUI.Label("JourneyDetail",guideAction.transform,"",0,0,1,1,ForgeUI.Small,ForgeUI.Muted);questDetail.gameObject.SetActive(false);
             ForgeUI.Medallion("TabQUESTS",workshopContent,948,headerHeight+20,96,()=>ShowQuests(false),"book");
             ForgeUI.Medallion("TabCREW",workshopContent,948,headerHeight+140,96,ShowCrew,"crew");
+            ForgeUI.Medallion("TabSUPPORT",workshopContent,948,headerHeight+260,96,ShowSupport,"boost");
         }
 
         void BuildDiorama()

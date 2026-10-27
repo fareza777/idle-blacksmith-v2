@@ -90,7 +90,7 @@ namespace ForgeEmpire
             {
                 y=Paragraph(p,"SagaResult",run.Won?"+"+run.RewardGold+" gold · +"+run.RewardMaterial+" "+WorkshopSimulation.MaterialName(run.Region).ToLowerInvariant()+"\nExperience is shared by every companion who joined.":"Every companion and equipped item returns safely. Forge a stronger build, recruit support, or use the shelter on your next attempt.",y,ForgeUI.Body,ForgeUI.Teal)+Gap;
                 if(run.BossId>=0&&run.Won)y=Paragraph(p,"SagaMasteryReward","Guardian mastery +"+(1+run.Modifier)+" · A legendary contract becomes available.",y,ForgeUI.Small,ForgeUI.Gold)+Gap;
-                y=AddAction(p,"SagaCollect",run.Won?"Collect and continue":"Return to the guild",y,()=>{if(sim.ClaimSaga()){app.Save();app.Play("coin");ResumeJourney();}});
+                y=AddAction(p,"SagaCollect",run.Won?"Collect and continue":"Return to the guild",y,()=>{if(sim.ClaimSaga()){app.Save();app.Play("coin");ResumeJourney();app.Ads.TryShowInterstitial("saga-result");}});
             }
             sagaEvent=ForgeUI.Label("SagaEvent",p,run.LastEvent,0,y,1020,ForgeUI.Height(run.LastEvent,1020,ForgeUI.Small),ForgeUI.Small,ForgeUI.Muted);y+=ForgeUI.Height(run.LastEvent,1020,ForgeUI.Small)+Gap;
             y=AddAction(p,"SagaWorkshop","Visit the workshop",y,()=>{CloseModal();journeyFollowing=false;Refresh();},false);

@@ -68,7 +68,7 @@ namespace ForgeEmpire
                 bool won=app.Sim.State.Campaign.Battle.Won;
                 var result=app.Sim.State.Campaign.Battle;
                 if(!app.CollectExpedition())return;
-                ResumeJourney();
+                ResumeJourney();app.Ads.TryShowInterstitial("battle-result");
                 if(!won){ShowProgressReward("A stronger plan for the next attempt","Your hero and equipment are safe.","Improve the quality of your gear and earn a hero level on a supply trail. Then return to the challenge.");return;}
                 var next=app.Sim.NextStep;
                 if(next.Action==GuideAction.ClaimQuest)ShowQuestDetail(next.QuestId);

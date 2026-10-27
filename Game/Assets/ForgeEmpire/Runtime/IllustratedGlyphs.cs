@@ -24,6 +24,7 @@ namespace ForgeEmpire
             switch(kind)
             {
                 case "back":paths.Add(Path(30,13,11,32,30,51));paths.Add(Path(12,32,55,32));break;
+                case "boost":paths.Add(Path(32,54,32,10));paths.Add(Path(16,26,32,10,48,26));paths.Add(Path(14,56,50,56));break;
                 case "check":paths.Add(Path(10,33,25,47,54,16));break;
                 case "heal":paths.Add(Path(32,12,32,52));paths.Add(Path(12,32,52,32));break;
                 case "strike":

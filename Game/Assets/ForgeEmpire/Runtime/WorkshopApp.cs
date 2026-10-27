@@ -8,6 +8,8 @@ namespace ForgeEmpire
     {
         public WorkshopSimulation Sim { get; private set; }
         public WorkshopView View { get; private set; }
+        public AdsManager Ads { get; private set; }
+        public StoreManager Store { get; private set; }
         AudioSource effects, music;
         ChronicleAudio chronicleAudio;
         AudioClip mineClip, smeltClip, forgeClip, coinClip, clickClip;
@@ -48,11 +50,14 @@ namespace ForgeEmpire
             mineClip=Resources.Load<AudioClip>("Audio/mine");smeltClip=Resources.Load<AudioClip>("Audio/smelt");forgeClip=Resources.Load<AudioClip>("Audio/forge");coinClip=Resources.Load<AudioClip>("Audio/coin");clickClip=Resources.Load<AudioClip>("Audio/click");
             music.clip=Resources.Load<AudioClip>("Audio/workshop");
             if(state.ChroniclesEnabled){chronicleAudio=gameObject.AddComponent<ChronicleAudio>();chronicleAudio.Initialize(this,effects);}
+            Ads=new AdsManager(this);Store=new StoreManager(this);
             View=new GameObject("WorkshopUI").AddComponent<WorkshopView>();View.Build(this);
             UpdateAudio();Save();nextSave=Time.unscaledTime+10;
             lastCrafted=state.TotalCrafted;lastSold=state.TotalSold;lastMined=state.TotalMined;
             if(state.TutorialStep==0)View.ShowWelcome();else if(away>=60)View.ShowOffline(earned,away);
             if(recovered)View.Notify("Your progress was recovered from its backup.");
+            // Consent first, then ads; QA runs use isolated saves and never touch ads or billing.
+            if(!qaRun){Ads.Begin();Store.Begin();}
         }
 
         void Update()
@@ -62,6 +67,7 @@ namespace ForgeEmpire
             int frameRate=Sim.State.ReducedMotion&&!Sim.IsRunning(Station.Forge)&&!Sim.State.Campaign.Battle.Active?30:60;
             if(Application.targetFrameRate!=frameRate)Application.targetFrameRate=frameRate;
             View.Tick(Time.unscaledDeltaTime);
+            Ads.Tick(Time.unscaledDeltaTime);
             if(Sim.State.TotalCrafted>lastCrafted){Play("forge");lastCrafted=Sim.State.TotalCrafted;}
             if(Sim.State.TotalSold>lastSold){Play("coin");if(!Sim.State.Automated[3]||Sim.State.AutomationPaused[3])View.Notify("Sold. Gold added to your workshop.");lastSold=Sim.State.TotalSold;}
             if(Sim.State.TotalMined>lastMined){lastMined=Sim.State.TotalMined;}
@@ -155,6 +161,26 @@ namespace ForgeEmpire
         {
             if(!Sim.ClaimQuest(id))return;
             Save();Play("coin");if(announce)View.Notify("Quest complete · +"+GameContent.Quests[id].RewardGold+" gold",true);
+        }
+        // Interstitials never interrupt a fight, a masterwork, or a forge strike the player is timing.
+        public bool SafeForInterstitial()
+        {
+            var s=Sim.State;
+            return !s.Campaign.Battle.Active&&!Sim.SagaInProgress&&!Sim.MasterworkActive&&!(Sim.IsRunning(Station.Forge)&&!s.Automated[(int)Station.Forge]);
+        }
+        public void GrantAdBonus()
+        {
+            var s=Sim.State;double gold=s.Gold;int ore=s.Ore,ingots=s.Ingots,crafted=s.TotalCrafted,sold=s.TotalSold;
+            Sim.BoostProduction(AdPolicy.RewardedBonusSeconds);
+            AdPolicy.RecordRewarded(s,DateTime.UtcNow.Ticks);
+            lastCrafted=s.TotalCrafted;lastSold=s.TotalSold;lastMined=s.TotalMined;
+            var parts=new System.Collections.Generic.List<string>();
+            if(s.Gold-gold>=1)parts.Add("+"+WorkshopView.Compact(s.Gold-gold)+" gold");
+            if(s.Ore>ore)parts.Add("+"+(s.Ore-ore)+" ore");
+            if(s.Ingots>ingots)parts.Add("+"+(s.Ingots-ingots)+" ingots");
+            if(s.TotalCrafted>crafted)parts.Add("+"+(s.TotalCrafted-crafted)+" crafted");
+            Save();Play("coin");
+            View.Notify("Production bonus: 30 minutes of work"+(parts.Count>0?"\n"+string.Join(" \u00B7 ",parts.ToArray()):"."),true);
         }
         public void Play(string name)
         {

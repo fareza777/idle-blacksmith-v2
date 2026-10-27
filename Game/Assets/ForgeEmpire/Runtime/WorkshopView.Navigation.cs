@@ -78,6 +78,7 @@ namespace ForgeEmpire
             workshopViewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,surfaceHeight);
             var nav=root.Find("Navigation") as RectTransform;if(nav)nav.anchoredPosition=new Vector2(0,-surfaceHeight);
             var crew=workshopContent.Find("TabCREW");if(crew)crew.gameObject.SetActive(surfaceHeight>=1450);
+            var support=workshopContent.Find("TabSUPPORT");if(support)support.gameObject.SetActive(surfaceHeight>=1700&&(app.Ads.Supported||app.Store.Supported));
             workshopContent.sizeDelta=new Vector2(1080,surfaceHeight);workshopContent.anchoredPosition=Vector2.zero;
             Place(worldViewport,0,0,1080,surfaceHeight);
             Place(contextDock,42,surfaceHeight-dockHeight,996,dockHeight);
