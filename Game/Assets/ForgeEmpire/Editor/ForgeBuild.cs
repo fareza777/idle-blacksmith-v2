@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using ForgeEmpire.Tests;
 using UnityEditor;
+using UnityEditor.Android;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
@@ -39,16 +41,35 @@ namespace ForgeEmpire.Editor
             Debug.Log("FORGE_ADS_CONFIGURED "+AdMobAndroidAppId);
         }
 
-        static void Setup()
+        // QA entry points keep the local test identity; the store profile is release-clean (no FORGE_QA, no QA components).
+        sealed class Profile
         {
-            foreach(var target in new[]{NamedBuildTarget.Standalone,NamedBuildTarget.Android})
-            {
-                string symbols=PlayerSettings.GetScriptingDefineSymbols(target);
-                if(Array.IndexOf(symbols.Split(';'),"FORGE_QA")<0)PlayerSettings.SetScriptingDefineSymbols(target,(symbols+";FORGE_QA").Trim(';'));
-            }
+            public bool Release;
+            public string ProductName,Version;
+            public int VersionCode;
+        }
+        static readonly Profile QaProfile=new Profile{Release=false,ProductName="Idle Blacksmith - Forge Empire",Version="0.8.0",VersionCode=8};
+        // Unity has one Android label (the product name), so the short brand is used; the Play listing title is set in Play Console.
+        static readonly Profile StoreProfile=new Profile{Release=true,ProductName="Anvilora",Version="1.0.0",VersionCode=1};
+
+        static void SetQaDefine(NamedBuildTarget target,bool enabled)
+        {
+            var symbols=new List<string>(PlayerSettings.GetScriptingDefineSymbols(target).Split(new[]{';'},StringSplitOptions.RemoveEmptyEntries));
+            bool present=symbols.Contains("FORGE_QA");
+            if(present==enabled)return;
+            if(enabled)symbols.Add("FORGE_QA");else symbols.Remove("FORGE_QA");
+            PlayerSettings.SetScriptingDefineSymbols(target,string.Join(";",symbols.ToArray()));
+        }
+
+        static void Setup(){Setup(QaProfile);}
+
+        static void Setup(Profile profile)
+        {
+            if(!profile.Release)SetQaDefine(NamedBuildTarget.Standalone,true);
+            SetQaDefine(NamedBuildTarget.Android,!profile.Release);
             PlayerSettings.companyName="EmberOakGames";
-            PlayerSettings.productName="Idle Blacksmith - Forge Empire";
-            PlayerSettings.bundleVersion="0.8.0";
+            PlayerSettings.productName=profile.ProductName;
+            PlayerSettings.bundleVersion=profile.Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.emberoak.forgeempire");
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,"com.emberoak.forgeempire");
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -64,7 +85,8 @@ namespace ForgeEmpire.Editor
             PlayerSettings.Android.minSdkVersion=(AndroidSdkVersions)26;
             PlayerSettings.Android.targetSdkVersion=(AndroidSdkVersions)36;
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
-            PlayerSettings.Android.bundleVersionCode=8;
+            PlayerSettings.Android.bundleVersionCode=profile.VersionCode;
+            PlayerSettings.Android.minifyRelease=profile.Release;PlayerSettings.Android.minifyDebug=false;
             PlayerSettings.Android.renderOutsideSafeArea=true;
             // Legacy input receives Back as Escape, not through predictive-back callbacks.
             PlayerSettings.Android.predictiveBackSupport=false;
@@ -98,7 +120,8 @@ namespace ForgeEmpire.Editor
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             var camera=new GameObject("Camera").AddComponent<Camera>();camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=ForgeUI.Background;camera.orthographic=true;camera.transform.position=new Vector3(0,0,-10);
             camera.gameObject.AddComponent<AudioListener>();
-            var app=new GameObject("ForgeEmpire");app.AddComponent<WorkshopApp>();app.AddComponent<WorkshopSmoke>();app.AddComponent<MobileFrameProbe>();app.AddComponent<RedesignSmoke>();app.AddComponent<HandDrawnMotionCapture>();app.AddComponent<ProgressionSmoke>();app.AddComponent<IllustratedWorldSmoke>();app.AddComponent<ChroniclesSmoke>();
+            var app=new GameObject("ForgeEmpire");app.AddComponent<WorkshopApp>();
+            if(!profile.Release){app.AddComponent<WorkshopSmoke>();app.AddComponent<MobileFrameProbe>();app.AddComponent<RedesignSmoke>();app.AddComponent<HandDrawnMotionCapture>();app.AddComponent<ProgressionSmoke>();app.AddComponent<IllustratedWorldSmoke>();app.AddComponent<ChroniclesSmoke>();}
             EditorSceneManager.SaveScene(scene,ScenePath);
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             AssetDatabase.SaveAssets();
@@ -174,6 +197,71 @@ namespace ForgeEmpire.Editor
             Setup();EditorUserBuildSettings.buildAppBundle=false;
             Build(BuildTarget.Android,Path.Combine(Root,"Builds","Android","ForgeEmpire.apk"));
         }
+        // Play Store upload bundle. Signing secrets come from the environment only (see tools/build-android-release.ps1).
+        public static void AndroidRelease()
+        {
+            string keystore=Environment.GetEnvironmentVariable("ANVILORA_KEYSTORE_PATH"),alias=Environment.GetEnvironmentVariable("ANVILORA_KEY_ALIAS");
+            string storePassword=Environment.GetEnvironmentVariable("ANVILORA_KEYSTORE_PASSWORD"),keyPassword=Environment.GetEnvironmentVariable("ANVILORA_KEY_PASSWORD");
+            if(string.IsNullOrEmpty(keystore)||!File.Exists(keystore))throw new Exception("ANVILORA_KEYSTORE_PATH must point to the upload keystore");
+            if(string.IsNullOrEmpty(alias)||string.IsNullOrEmpty(storePassword)||string.IsNullOrEmpty(keyPassword))throw new Exception("ANVILORA_KEY_ALIAS, ANVILORA_KEYSTORE_PASSWORD and ANVILORA_KEY_PASSWORD are required");
+            Setup(StoreProfile);ConfigureAds();ConfigureAndroidIcons();ConfigureProguard();
+            try
+            {
+                EditorUserBuildSettings.buildAppBundle=true;EditorUserBuildSettings.development=false;
+                EditorUserBuildSettings.androidCreateSymbols=AndroidCreateSymbols.Public;
+                PlayerSettings.Android.useCustomKeystore=true;PlayerSettings.Android.keystoreName=keystore;PlayerSettings.Android.keyaliasName=alias;
+                PlayerSettings.Android.keystorePass=storePassword;PlayerSettings.Android.keyaliasPass=keyPassword;
+                string file="Anvilora-"+PlayerSettings.bundleVersion+"-"+PlayerSettings.Android.bundleVersionCode+".aab";
+                Build(BuildTarget.Android,Path.Combine(Root,"Builds","Android",file));
+            }
+            finally
+            {
+                // Keep the signing identity out of ProjectSettings.asset.
+                PlayerSettings.Android.useCustomKeystore=false;PlayerSettings.Android.keystoreName="";PlayerSettings.Android.keyaliasName="";
+                PlayerSettings.Android.keystorePass="";PlayerSettings.Android.keyaliasPass="";
+                AssetDatabase.SaveAssets();
+            }
+        }
+
+        // Turns on "Custom Proguard File" (Assets/Plugins/Android/proguard-user.txt) so R8 minification builds with the ad plugin.
+        static void ConfigureProguard()
+        {
+            if(!File.Exists(Path.Combine(Application.dataPath,"Plugins/Android/proguard-user.txt")))throw new Exception("Missing Assets/Plugins/Android/proguard-user.txt");
+            var settings=new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            settings.FindProperty("useCustomProguardFile").boolValue=true;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+        }
+
+        // Adaptive (background + foreground), round and legacy launcher icons generated from StoreAssets/app_icon_1024.png.
+        public static void ConfigureAndroidIcons()
+        {
+            const string folder="Assets/ForgeEmpire/AppIcon/";
+            Texture2D Load(string name)
+            {
+                string path=folder+name;
+                var importer=(TextureImporter)AssetImporter.GetAtPath(path);
+                if(importer==null)throw new Exception("Missing launcher icon "+path);
+                importer.textureType=TextureImporterType.Default;importer.alphaIsTransparency=true;importer.mipmapEnabled=false;
+                importer.npotScale=TextureImporterNPOTScale.None;importer.textureCompression=TextureImporterCompression.Uncompressed;importer.isReadable=false;
+                importer.SaveAndReimport();
+                return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            }
+            var background=Load("icon-adaptive-background.png");var foreground=Load("icon-adaptive-foreground.png");
+            var legacy=Load("icon-legacy.png");var round=Load("icon-round.png");
+            var adaptive=PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Adaptive);
+            foreach(var icon in adaptive){icon.SetTexture(background,0);icon.SetTexture(foreground,1);}
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Adaptive,adaptive);
+            var rounds=PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Round);
+            foreach(var icon in rounds)icon.SetTexture(round,0);
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Round,rounds);
+            var legacies=PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Legacy);
+            foreach(var icon in legacies)icon.SetTexture(legacy,0);
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Legacy,legacies);
+            AssetDatabase.SaveAssets();
+            Debug.Log("FORGE_ICONS_CONFIGURED adaptive="+adaptive.Length+" round="+rounds.Length+" legacy="+legacies.Length);
+        }
+
         public static void Delivery()
         {
             Desktop();Android();

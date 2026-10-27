@@ -1,0 +1,6 @@
+# R8 rules for the release bundle.
+# The Google Mobile Ads Unity plugin ships wrappers for the optional "next-gen" SDK, which this project does not bundle.
+-dontwarn com.google.android.libraries.ads.mobile.sdk.**
+# Unity calls these through AndroidJavaObject, so their names must survive minification.
+-keep class com.google.unity.** { *; }
+-keep class com.unity.purchasing.** { *; }
