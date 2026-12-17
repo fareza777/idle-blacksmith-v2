@@ -1,0 +1,20 @@
+{
+  "name": "idle-blacksmith-remotion",
+  "version": "1.0.0",
+  "description": "High energy TikTok promo for Idle Blacksmith",
+  "scripts": {
+    "start": "remotion preview src/index.ts",
+    "build": "remotion render src/index.ts IdleBlacksmithPromo ../video/tiktok_promo.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.4.5"
+  }
+}
